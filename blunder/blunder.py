@@ -77,7 +77,7 @@ class Blunder(commands.Cog):
         if len(self.blundered_messages) > 500:
             self.blundered_messages = self.blundered_messages[-250:]
 
-            try:
+        try:
             await author.timeout(timedelta(seconds=timeout_time), reason="BLUNDER!!!")
         except discord.Forbidden:
             log.warning(
@@ -91,14 +91,14 @@ class Blunder(commands.Cog):
             log.exception("Failed to time out %s (%s)", author, author.id)
             return
 
-            try:
+        try:
             await message.reply(
                 f"BLUNDER!!! {author.display_name} has been timed out for {timeout_time}s.",
                 mention_author=False,
             )
         except discord.HTTPException:
             pass
-            
+
     @commands.group(name="blunder")
     @commands.is_owner()
     async def blunder(self, ctx):
