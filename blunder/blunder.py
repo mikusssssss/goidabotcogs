@@ -51,7 +51,10 @@ class Blunder(commands.Cog):
 
         timeout_time = config["timeout_time"]
         self.blundered_messages.add(message.id)
-        await author.timeout(timedelta(seconds=timeout_time), reason="BLUNDER!!!")
+        try:
+            await author.timeout(timedelta(seconds=timeout_time), reason="BLUNDER!!!")
+        except discord.Forbidden:
+            pass
         
     @commands.group(name="blunder")
     @commands.is_owner()
