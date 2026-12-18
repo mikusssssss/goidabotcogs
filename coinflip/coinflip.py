@@ -141,7 +141,8 @@ class CoinFlip(commands.Cog):
             return
 
         if not view.accepted:
-            await msg.edit(content=f"{opponent.mention} declined the challenge.", embed=None, view=None)
+            await self.record_loss(opponent)
+            await msg.edit(content=f"{opponent.mention} declined the challenge and takes a loss.", embed=None, view=None)
             return
 
         view = SideView(ctx.author)
