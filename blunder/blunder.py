@@ -1,3 +1,4 @@
+import asyncio
 from datetime import timedelta
 import logging
 
@@ -20,6 +21,7 @@ class Blunder(commands.Cog):
             timeout_time=15,  # in seconds
         )
         self.blundered_messages = []
+        self.lock = asyncio.Lock()
 
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent):
@@ -35,6 +37,9 @@ class Blunder(commands.Cog):
         if payload.emoji.id != emoji_id:
             return
 
+        if payload.message_id in self.blundered_messages:
+            return
+
         guild = self.bot.get_guild(payload.guild_id)
         if guild is None:
             return
@@ -43,39 +48,39 @@ class Blunder(commands.Cog):
         if channel is None:
             return
 
-        if payload.message_id in self.blundered_messages:
-            return
+        async with self.lock:
+            if payload.message_id in self.blundered_messages:
+                return
 
-        try:
-            message = await channel.fetch_message(payload.message_id)
-        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-            return
+            try:
+                message = await channel.fetch_message(payload.message_id)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                return
 
-        age = (discord.utils.utcnow() - message.created_at).total_seconds()
-        if age >= expire_time:
-            return
+            age = (discord.utils.utcnow() - message.created_at).total_seconds()
+            if age >= expire_time:
+                return
 
-        reaction = next(
-            (
-                r
-                for r in message.reactions
-                if getattr(r.emoji, "id", None) == emoji_id
-            ),
-            None,
-        )
-        if reaction is None or reaction.count < threshold:
-            return
+            reaction = next(
+                (
+                    r
+                    for r in message.reactions
+                    if getattr(r.emoji, "id", None) == emoji_id
+                ),
+                None,
+            )
+            if reaction is None or reaction.count < threshold:
+                return
 
-        author = message.author
-        if not isinstance(author, discord.Member):
-            author = guild.get_member(author.id)
-        if author is None:
-            return
+            author = message.author
+            if not isinstance(author, discord.Member):
+                author = guild.get_member(author.id)
+            if author is None:
+                return
 
-        # Mark as handled before the timeout attempt so it can't double fire
-        self.blundered_messages.append(message.id)
-        if len(self.blundered_messages) > 500:
-            self.blundered_messages = self.blundered_messages[-250:]
+            self.blundered_messages.append(message.id)
+            if len(self.blundered_messages) > 500:
+                self.blundered_messages = self.blundered_messages[-250:]
 
         try:
             await author.timeout(timedelta(seconds=timeout_time), reason="BLUNDER!!!")
